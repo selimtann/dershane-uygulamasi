@@ -1,0 +1,9 @@
+from django.apps import AppConfig
+
+class OgrenciConfig(AppConfig):
+    default_auto_field = 'django.db.models.BigAutoField'
+    name = 'ogrenci'
+    verbose_name = "DERSHANE SİSTEMİ"  # Görünen ad
+
+    def ready(self):
+        import ogrenci.admin_custom  # Admin paneli özelleştirmesi

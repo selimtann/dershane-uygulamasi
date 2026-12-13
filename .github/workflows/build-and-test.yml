@@ -1,0 +1,123 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      build_android:
+        description: Android debug APK oluştur
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-and-test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  django:
+    name: Django / MSSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DERSHANE_DB_HOST: 127.0.0.1
+      DERSHANE_DB_PORT: "1433"
+      DERSHANE_DB_NAME: dershane_db
+      DERSHANE_DB_USER: sa
+      DERSHANE_DB_EXTRA_PARAMS: TrustServerCertificate=yes
+    defaults:
+      run:
+        working-directory: dershane_proje/dershane
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: dershane_proje/dershane/requirements.txt
+      - name: Install Microsoft ODBC Driver 18
+        run: |
+          if ! dpkg-query -W -f='${Status}' msodbcsql18 2>/dev/null | grep -q 'install ok installed'; then
+            curl --fail --silent --show-error --location \
+              https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb \
+              --output "$RUNNER_TEMP/packages-microsoft-prod.deb"
+            sudo dpkg -i "$RUNNER_TEMP/packages-microsoft-prod.deb"
+            sudo apt-get update
+            sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+          fi
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Start temporary SQL Server
+        run: |
+          export MSSQL_SA_PASSWORD="Ci!$(openssl rand -hex 24)"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          echo "DERSHANE_DB_PASSWORD=$MSSQL_SA_PASSWORD" >> "$GITHUB_ENV"
+          docker run --detach --rm --name dershane-ci-sql \
+            --publish 127.0.0.1:1433:1433 \
+            --env ACCEPT_EULA=Y --env MSSQL_PID=Developer --env MSSQL_SA_PASSWORD \
+            mcr.microsoft.com/mssql/server:2022-latest
+      - name: Initialize CI database
+        run: python ../../.github/scripts/initialize-ci-db.py
+      - name: Validate schema and run tests
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py migrate --noinput
+          python manage.py test --noinput
+
+  flutter:
+    name: Flutter / Web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: dershane_app
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.4"
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test
+      - run: flutter build web
+
+  android:
+    name: Flutter / Android debug
+    if: github.event_name == 'workflow_dispatch' && inputs.build_android
+    needs: flutter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: dershane_app
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.4"
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dershane-android-debug
+          path: dershane_app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
