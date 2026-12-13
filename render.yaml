@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: dershane-public-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./dershane_proje/dershane/Dockerfile
+    dockerContext: ./dershane_proje/dershane
+    healthCheckPath: /health/
+    envVars:
+      - key: DERSHANE_SECRET_KEY
+        generateValue: true
+      - key: DERSHANE_CORS_ORIGINS
+        value: https://selimtann.github.io
+      - key: DERSHANE_DB_NAME
+        value: dershane_demo
+      - key: DERSHANE_DB_EXTRA_PARAMS
+        value: Encrypt=yes;TrustServerCertificate=no
+      - key: DERSHANE_DB_HOST
+        sync: false
+      - key: DERSHANE_DB_USER
+        sync: false
+      - key: DERSHANE_DB_PASSWORD
+        sync: false

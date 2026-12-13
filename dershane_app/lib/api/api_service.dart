@@ -2,11 +2,15 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:flutter/foundation.dart';
+import 'demo_api_client.dart';
 
 class ApiService {
-  static const _configuredBaseUrl = String.fromEnvironment('API_BASE_URL');
-  static final String baseUrl = _configuredBaseUrl.isNotEmpty
-      ? _configuredBaseUrl.replaceFirst(RegExp(r'/+$'), '')
+  static final http.Client _client =
+      DemoConfig.usesSnapshot ? DemoApiClient() : http.Client();
+  static final String baseUrl = DemoConfig.usesSnapshot
+      ? 'https://demo.invalid/api'
+      : DemoConfig.apiUrl.isNotEmpty
+      ? DemoConfig.apiUrl.replaceFirst(RegExp(r'/+$'), '')
       : !kIsWeb && defaultTargetPlatform == TargetPlatform.android
           ? 'http://10.0.2.2:8000/api'
           : 'http://127.0.0.1:8000/api';
@@ -22,14 +26,14 @@ class ApiService {
     final url = Uri.parse("$baseUrl/login/");
 
     try {
-      final response = await http.post(
+      final response = await _client.post(
         url,
         headers: {"Content-Type": "application/json; charset=UTF-8"},
         body: jsonEncode({
           "email": email,
           "password": password, // backend 'password' bekliyor
         }),
-      ).timeout(const Duration(seconds: 10));
+      ).timeout(Duration(seconds: DemoConfig.enabled && !DemoConfig.usesSnapshot ? 90 : 10));
 
       if (response.statusCode == 200) {
         return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
@@ -50,7 +54,7 @@ static Future<Map<String, dynamic>?> getStudentProfile(String email) async {
   );
 
   try {
-    final res = await http.get(url);
+    final res = await _client.get(url);
 
     print("PROFILE STATUS: ${res.statusCode}");
     print("PROFILE BODY: ${res.body}");
@@ -76,7 +80,7 @@ static Future<dynamic> post(String path, Map<String, dynamic> body) async {
   final url = Uri.parse("$baseUrl$path");
 
   try {
-    final res = await http.post(
+    final res = await _client.post(
       url,
       headers: headers,
       body: jsonEncode(body),
@@ -105,7 +109,7 @@ static Future<bool> changeStudentPassword({
   final url = Uri.parse("$baseUrl/student/change-password/");
 
   try {
-    final res = await http.post(
+    final res = await _client.post(
       url,
       headers: {"Content-Type": "application/json; charset=UTF-8"},
       body: jsonEncode({
@@ -137,7 +141,7 @@ static Future<bool> changeStudentPassword({
     final url = Uri.parse("$baseUrl/ders-programi/$email/");
 
     try {
-      final res = await http.get(url);
+      final res = await _client.get(url);
 
       print("DERS PROGRAMI RESPONSE: ${res.body}");
 
@@ -167,7 +171,7 @@ static Future<Map<String, dynamic>?> getStudentProgress(String email) async {
   );
 
   try {
-    final res = await http.get(url);
+    final res = await _client.get(url);
 
     if (res.statusCode == 200) {
       return jsonDecode(res.body) as Map<String, dynamic>;
@@ -200,7 +204,7 @@ static Future<bool> addStudentProgress({
   final url = Uri.parse("$baseUrl/gelisim/add_student_progress/");
 
   try {
-    final res = await http.post(
+    final res = await _client.post(
       url,
       headers: {"Content-Type": "application/json"},
       body: jsonEncode({
@@ -238,7 +242,7 @@ static Future<bool> deleteStudentProgress(int id) async {
   final url = Uri.parse("$baseUrl/gelisim/delete_student_progress/");
 
   try {
-    final res = await http.post(
+    final res = await _client.post(
       url,
       headers: {"Content-Type": "application/json"},
       body: jsonEncode({"id": id}),
@@ -270,7 +274,7 @@ static Future<bool> updatePhone({
   final url = Uri.parse("$baseUrl/student/update-phone/");
 
   try {
-    final res = await http.post(
+    final res = await _client.post(
       url,
       headers: {"Content-Type": "application/json"},
       body: jsonEncode({
@@ -298,7 +302,7 @@ static Future<Map<String, dynamic>?> getParentProfile(String email) async {
 
 
   try {
-    final res = await http.get(url);
+    final res = await _client.get(url);
 
     if (res.statusCode == 200) {
       return jsonDecode(res.body);
@@ -315,7 +319,7 @@ static Future<Map<String, dynamic>?> getParentProfile(String email) async {
 static Future<dynamic> getGeneralAnnouncements() async {
   final url = Uri.parse("$baseUrl/general-announcements/");
   try {
-    final response = await http.get(url);
+    final response = await _client.get(url);
     if (response.statusCode == 200) {
       return jsonDecode(response.body);
     }
@@ -332,7 +336,7 @@ static Future<List<dynamic>> getAttendanceAnnouncements(String email) async {
   final url = Uri.parse("$baseUrl/attendance-announcements/$email/");
 
   try {
-    final res = await http.get(url);
+    final res = await _client.get(url);
 
     print("ATTENDANCE RESPONSE: ${res.body}");
 
@@ -356,7 +360,7 @@ static Future<List<dynamic>> getPaymentAnnouncements(String email) async {
   final url = Uri.parse("$baseUrl/payment-announcements/$email/");
 
   try {
-    final res = await http.get(url);
+    final res = await _client.get(url);
 
     print("PAYMENT RESPONSE: ${res.body}");
 
@@ -384,7 +388,7 @@ static Future<bool> changeParentPassword({
   final url = Uri.parse("$baseUrl/parent/change-password/");
 
   try {
-    final res = await http.post(
+    final res = await _client.post(
       url,
       headers: {"Content-Type": "application/json"},
       body: jsonEncode({
@@ -410,7 +414,7 @@ static Future<bool> changeParentPassword({
 // ===================== ÖĞRETMEN PROFİL =====================
 static Future<dynamic> getTeacherProfile(String email) async {
   final url = Uri.parse("$baseUrl/teacher/profile/$email/");
-  final res = await http.get(url);
+  final res = await _client.get(url);
   if (res.statusCode == 200) return jsonDecode(res.body);
   return null;
 }
@@ -423,7 +427,7 @@ static Future<bool> updateTeacherPhone({
   final url = Uri.parse("$baseUrl/teacher/update-phone/");
 
   try {
-    final res = await http.post(
+    final res = await _client.post(
       url,
       headers: {"Content-Type": "application/json"},
       body: jsonEncode({
@@ -448,7 +452,7 @@ static Future<bool> updateTeacherPhone({
 // ===================== ÖĞRETMEN ÖĞRENCİLER =====================
 static Future<dynamic> getTeacherStudents(String email) async {
   final url = Uri.parse("$baseUrl/teacher/students/$email/");
-  final res = await http.get(url);
+  final res = await _client.get(url);
   if (res.statusCode == 200) return jsonDecode(res.body);
   return null;
 }
@@ -456,7 +460,7 @@ static Future<dynamic> getTeacherStudents(String email) async {
 // ===================== ÖĞRETMEN DERS PROGRAMI =====================
 static Future<dynamic> getTeacherProgram(String email) async {
   final url = Uri.parse("$baseUrl/teacher/program/$email/");
-  final res = await http.get(url);
+  final res = await _client.get(url);
   if (res.statusCode == 200) return jsonDecode(res.body);
   return null;
 }
@@ -470,7 +474,7 @@ static Future<bool> changeTeacherPassword({
   final url = Uri.parse("$baseUrl/teacher/change-password/");
 
   try {
-    final res = await http.post(
+    final res = await _client.post(
       url,
       headers: {"Content-Type": "application/json"},
       body: jsonEncode({
@@ -497,7 +501,7 @@ static Future<bool> changeTeacherPassword({
 
 // PROGRAM LİSTESİ
 static Future<List<dynamic>> getStudyPrograms(String studentEmail) async {
-  final res = await http.get(
+  final res = await _client.get(
     Uri.parse("$baseUrl/study-program/list/$studentEmail/"),
     headers: headers,
   );
@@ -510,7 +514,7 @@ static Future<List<dynamic>> getStudyPrograms(String studentEmail) async {
 
 // PROGRAM DETAY + TASKLER
 static Future<Map<String, dynamic>?> getStudyProgramDetail(int programId) async {
-  final res = await http.get(
+  final res = await _client.get(
     Uri.parse("$baseUrl/study-program/detail/$programId/"),
     headers: headers,
   );
@@ -694,7 +698,7 @@ static Future<Map<String, dynamic>?> teacherCreateStudent(Map data) async {
   final url = Uri.parse("$baseUrl/teacher/create-student/");
 
   try {
-    final res = await http.post(
+    final res = await _client.post(
       url,
       headers: {"Content-Type": "application/json"},
       body: jsonEncode(data),
@@ -722,7 +726,7 @@ static Future<List<dynamic>> getNotifications({
   );
 
   try {
-    final res = await http.get(url);
+    final res = await _client.get(url);
 
     if (res.statusCode == 200) {
       final data = jsonDecode(res.body);
@@ -747,7 +751,7 @@ static Future<int> getUnreadNotificationCount({
   );
 
   try {
-    final res = await http.get(url);
+    final res = await _client.get(url);
 
     if (res.statusCode == 200) {
       final data = jsonDecode(res.body);
@@ -770,7 +774,7 @@ static Future<bool> markNotificationRead({
 }) async {
   final url = Uri.parse("$baseUrl/notifications/read/");
 
-  final res = await http.post(
+  final res = await _client.post(
     url,
     headers: {"Content-Type": "application/json"},
     body: jsonEncode({
@@ -785,7 +789,7 @@ static Future<bool> markNotificationRead({
 
 
 static Future<List<dynamic>> getTeachers() async {
-  final res = await http.get(Uri.parse("$baseUrl/teachers/"));
+  final res = await _client.get(Uri.parse("$baseUrl/teachers/"));
   final body = jsonDecode(res.body);
   return body["data"] ?? [];
 }

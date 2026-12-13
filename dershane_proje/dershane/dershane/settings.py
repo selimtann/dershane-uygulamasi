@@ -11,7 +11,8 @@ def env_list(name):
     return [value.strip() for value in os.getenv(name, "").split(",") if value.strip()]
 
 
-DEBUG = os.getenv("DERSHANE_DEBUG", "1") == "1"
+PUBLIC_DEMO = os.getenv("DERSHANE_PUBLIC_DEMO") == "1"
+DEBUG = not PUBLIC_DEMO and os.getenv("DERSHANE_DEBUG", "1") == "1"
 SECRET_KEY = os.getenv("DERSHANE_SECRET_KEY")
 if not SECRET_KEY:
     if not DEBUG:
@@ -44,7 +45,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-ROOT_URLCONF = "dershane.urls"
+ROOT_URLCONF = "dershane.demo_urls" if PUBLIC_DEMO else "dershane.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -123,3 +124,13 @@ if DEBUG:
         "http://127.0.0.1:8080",
         "http://localhost:8080",
     ]
+
+if PUBLIC_DEMO:
+    if DATABASES["default"]["NAME"] != "dershane_demo":
+        raise ImproperlyConfigured("Public demo için ayrı dershane_demo veritabanı gerekir.")
+    if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
+        ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
+    DATABASE_CONNECTION_POOLING = False
+    DATABASES["default"]["OPTIONS"].update(connection_timeout=15, query_timeout=20)
+    EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+    REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = ["rest_framework.renderers.JSONRenderer"]

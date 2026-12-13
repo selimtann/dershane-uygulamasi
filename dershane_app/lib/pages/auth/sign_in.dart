@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../api/api_service.dart';
+import '../../api/demo_api_client.dart';
 
 import '../student/student_home.dart';
 import '../parent/veli_dashboard_page.dart';
@@ -105,6 +106,12 @@ class _SignInPageState extends State<SignInPage> {
     setState(() => errorMessage = "Bilinmeyen kullanıcı tipi.");
   }
 
+  void _loginAsDemo(String role) {
+    emailController.text = DemoConfig.email(role);
+    passwordController.text = DemoConfig.password;
+    _login();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -132,6 +139,28 @@ class _SignInPageState extends State<SignInPage> {
               ),
 
               const SizedBox(height: 45),
+
+              if (DemoConfig.enabled) ...[
+                const Text('Demo hesabı seç', style: TextStyle(color: Colors.white)),
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (name, role) in const [
+                      ('Öğrenci', 'ogrenci'),
+                      ('Veli', 'veli'),
+                      ('Öğretmen', 'ogretmen'),
+                    ])
+                      FilledButton.tonal(
+                        onPressed: loading ? null : () => _loginAsDemo(role),
+                        child: Text(name),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+              ],
 
               // E-posta
               TextField(

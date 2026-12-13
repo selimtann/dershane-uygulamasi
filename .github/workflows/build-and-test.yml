@@ -70,10 +70,29 @@ jobs:
           python manage.py makemigrations --check --dry-run
           python manage.py migrate --noinput
           python manage.py test --noinput
+      - name: Export public demo data from SQL Server
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.build_android }}
+        env:
+          DERSHANE_PUBLIC_DEMO: "1"
+          DERSHANE_DB_NAME: dershane_demo
+        run: |
+          export DERSHANE_SECRET_KEY="$(openssl rand -hex 32)"
+          echo "::add-mask::$DERSHANE_SECRET_KEY"
+          python ../../.github/scripts/initialize-ci-db.py
+          python manage.py migrate --noinput
+          python manage.py publish_demo_data --snapshot "$RUNNER_TEMP/demo-data.json"
+      - uses: actions/upload-artifact@v6
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.build_android }}
+        with:
+          name: pages-demo-data
+          path: ${{ runner.temp }}/demo-data.json
+          if-no-files-found: error
+          retention-days: 1
 
   flutter:
     name: Flutter / Web
     runs-on: ubuntu-24.04
+    needs: django
     timeout-minutes: 20
     defaults:
       run:
@@ -89,7 +108,47 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter test
-      - run: flutter build web
+      - name: Build and prepare demo
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.build_android }}
+        env:
+          PAGES_REPOSITORY: ${{ github.event.repository.name }}
+          DEMO_API_URL: ${{ vars.DERSHANE_DEMO_API_URL }}
+        run: |
+          if [[ -n "$DEMO_API_URL" && "$DEMO_API_URL" != https://*/api ]]; then
+            echo "DERSHANE_DEMO_API_URL must be an HTTPS address ending in /api"
+            exit 1
+          fi
+          flutter build web --base-href "/$PAGES_REPOSITORY/" \
+            --dart-define=DEMO_MODE=true --dart-define="API_BASE_URL=$DEMO_API_URL"
+      - name: Build development web target
+        if: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' || inputs.build_android }}
+        run: flutter build web
+      - uses: actions/download-artifact@v7
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.build_android }}
+        with:
+          name: pages-demo-data
+          path: dershane_app/build/web
+      - uses: actions/upload-pages-artifact@v4
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.build_android }}
+        with:
+          path: dershane_app/build/web
+
+  pages:
+    name: Publish GitHub Pages
+    needs: flutter
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !inputs.build_android }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
 
   android:
     name: Flutter / Android debug

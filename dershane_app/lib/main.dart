@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'pages/auth/sign_in.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'api/demo_api_client.dart';
 
 // ==================== VELİ SAYFALARI ====================
 import 'pages/parent/veli_dashboard_page.dart';
@@ -43,6 +44,30 @@ class DershaneApp extends StatelessWidget {
       title: 'Dershane App',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(primarySwatch: Colors.deepPurple),
+      builder: DemoConfig.enabled
+          ? (context, child) => SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    const Material(
+                      color: Color(0xFFE9EEF9),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Padding(
+                          padding: EdgeInsets.all(10),
+                          child: Text(
+                            'Demo · Örnek veriler · Değişiklikler kaydedilmez',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Color(0xFF173364), fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(child: child!),
+                  ],
+                ),
+              )
+          : null,
 
       locale: const Locale('tr', 'TR'),
 

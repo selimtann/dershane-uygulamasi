@@ -83,3 +83,14 @@ class DershaneApiTests(TestCase):
         call_command("odeme_hatirlat", stdout=StringIO())
         self.assertEqual(len(mail.outbox), 3)
         self.assertTrue(all(message.to == [self.parent.email] for message in mail.outbox))
+
+    @override_settings(ROOT_URLCONF="dershane.demo_urls")
+    def test_public_demo_exposes_reads_and_sign_in_without_mutation_routes(self):
+        self.assertEqual(self.client.get("/health/").status_code, 200)
+        login = self.post("login", {"email": self.student.email, "password": self.student.sifre})
+        self.assertEqual(login["role"], "ogrenci")
+        self.assertEqual(self.client.get("/api/student/profile/", {"email": self.student.email}).status_code, 200)
+        for endpoint in ("student/change-password", "study-program/create", "parent/payment-notify"):
+            with self.subTest(endpoint=endpoint):
+                self.assertEqual(self.client.post(f"/api/{endpoint}/").status_code, 404)
+        self.assertEqual(self.client.get("/admin/").status_code, 404)

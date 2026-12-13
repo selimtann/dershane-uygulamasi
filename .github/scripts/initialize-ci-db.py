@@ -7,6 +7,9 @@ import pyodbc
 
 
 def main():
+    db_name = os.environ.get("DERSHANE_DB_NAME", "dershane_db")
+    if db_name not in {"dershane_db", "dershane_demo"}:
+        raise ValueError("This script only initializes disposable CI databases.")
     connection_string = (
         "DRIVER={ODBC Driver 18 for SQL Server};"
         "SERVER=127.0.0.1,1433;DATABASE=master;UID=sa;"
@@ -24,9 +27,7 @@ def main():
             break
 
     try:
-        connection.execute(
-            "IF DB_ID(N'dershane_db') IS NULL CREATE DATABASE [dershane_db]"
-        )
+        connection.execute(f"IF DB_ID(N'{db_name}') IS NULL CREATE DATABASE [{db_name}]")
     finally:
         connection.close()
     print("Temporary MSSQL database is ready.")

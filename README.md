@@ -2,6 +2,8 @@
 
 Öğrenci, veli ve öğretmenlerin ders programlarını, çalışma görevlerini, duyuruları ve bildirimleri takip ettiği Flutter uygulaması. Django API, Microsoft SQL Server kullanır.
 
+**[Tarayıcıda demoyu aç](https://selimtann.github.io/dershane-uygulamasi/)** · [Demo hesapları ve canlı MSSQL bağlantısı](DEMO.md)
+
 | Klasör | İçerik |
 | --- | --- |
 | [dershane_app](dershane_app/) | Flutter uygulaması ve ekran testi |
@@ -15,6 +17,7 @@
 
 - **Django / MSSQL** geçici SQL Server 2022 örneğinde şemayı kurar ve API testlerini çalıştırır.
 - **Flutter / Web** bağımlılıkları kilit dosyasından kurar, ekran testini yürütür ve web uygulamasını derler.
+- **Publish GitHub Pages** varsayılan daldan tarayıcı demosunu yayımlar.
 - Android debug APK’sı için **Actions → Build and test → Run workflow** adımında Android seçeneğini işaretleyin. İş tamamlandığında APK, iş akışının Artifacts bölümünden indirilebilir.
 
 ## Veri ve yayın
