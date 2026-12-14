@@ -122,12 +122,10 @@ class _SignInPageState extends State<SignInPage> {
           padding: const EdgeInsets.symmetric(horizontal: 30),
           child: Column(
             children: [
-              Image.asset(
-                "assets/images/logo.png",
-                width: 220,   // LOGO BÜYÜTÜLDÜ
-              ),
-
-              const SizedBox(height: 15),
+              if (!DemoConfig.enabled) ...[
+                Image.asset("assets/images/logo.png", width: 220),
+                const SizedBox(height: 15),
+              ],
 
               const Text(
                 "Özel Ders Ofisi",
